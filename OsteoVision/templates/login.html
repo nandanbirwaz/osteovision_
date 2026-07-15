@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}OsteoVision — Login{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <form class="login-card" method="post" autocomplete="off">
+    <h1 class="brand center"><span class="accent">Osteo</span>Vision<span class="dot">.</span></h1>
+    <p class="subtitle">DIAGNOSTIC MEDICAL PORTAL</p>
+
+    <label for="email">Gmail</label>
+    <input id="email" name="email" type="email" required autofocus
+           placeholder="you@gmail.com">
+
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required>
+
+    <button type="submit" class="btn-primary">Sign In</button>
+    <p class="hint">Default: <code>doctor@osteovision.com / osteo123</code></p>
+    <p class="hint">New physician?
+      <a class="nav-link" href="{{ url_for('register') }}">Create an account</a></p>
+  </form>
+</div>
+{% endblock %}

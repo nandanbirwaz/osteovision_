@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}OsteoVision — Diagnostic Report{% endblock %}
+{% block content %}
+<section class="report">
+  <div class="report-head">
+    <h1>Diagnostic Report</h1>
+    <div class="report-badges">
+      {% if patient_name %}<span class="badge">Patient: {{ patient_name }}{% if patient_age %}, {{ patient_age }} yrs{% endif %}</span>{% endif %}
+      <span class="badge">{{ filename }}</span>
+    </div>
+  </div>
+
+  {% if processed %}
+  <div class="flash warn">
+    <strong>⚠ Input was not in the trained format.</strong>
+    The models are trained on ROI-extracted (L1–L4), binarized images. This upload
+    appeared to be a raw radiograph, so it was auto-thresholded to binary — an
+    <em>approximation</em> of the original preprocessing. Region-of-interest cropping
+    was <strong>not</strong> applied, so this result should be treated as indicative
+    only and may be unreliable. For dependable results, upload a preprocessed
+    (ROI-extracted, binarized) image.
+  </div>
+  {% endif %}
+
+  <div class="primary-card {{ 'danger' if 'osteoporosis' in primary.prediction|lower else ('warn-bg' if 'osteopenia' in primary.prediction|lower else 'ok') }}">
+    <p class="label">PRIMARY CLASSIFICATION</p>
+    <h2>{{ primary.prediction | upper }}</h2>
+    <p class="conf">Detected with {{ '%.2f' % primary.confidence }}% confidence
+       &middot; {{ primary.name }}</p>
+  </div>
+
+  <div class="model-grid">
+    {% for r in results %}
+    <div class="model-card">
+      <h3>{{ r.label }}</h3>
+      <p class="model-pred">Prediction: <strong>{{ r.prediction }}</strong>
+         ({{ '%.2f' % r.confidence }}%)</p>
+      <div class="bars">
+        {% for p in r.probs %}
+        <div class="bar-row">
+          <span class="bar-label">{{ p.cls }}</span>
+          <div class="bar-track">
+            <div class="bar-fill {{ 'fill-danger' if 'osteoporosis' in p.cls|lower else ('fill-warn' if 'osteopenia' in p.cls|lower else 'fill-ok') }}"
+                 style="width: {{ '%.1f' % p.pct }}%"></div>
+          </div>
+          <span class="bar-pct">{{ '%.2f' % p.pct }}%</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <h2 class="section-title">Pipeline Telemetry &amp; Explainability</h2>
+  <p class="section-sub">Grad-CAM highlights the bone regions that influenced each model's decision.</p>
+  <div class="image-grid">
+    <figure>
+      <img src="{{ url_for('static', filename=original) }}" alt="Source X-ray">
+      <figcaption>SOURCE X-RAY</figcaption>
+    </figure>
+    {% if processed %}
+    <figure>
+      <img src="{{ url_for('static', filename=processed) }}" alt="Binarized image">
+      <figcaption>BINARY THRESHOLD (MODEL INPUT)</figcaption>
+    </figure>
+    {% endif %}
+    {% for r in results %}
+    <figure>
+      <img src="{{ url_for('static', filename=r.heatmap) }}" alt="{{ r.name }} Grad-CAM">
+      <figcaption>{{ r.name | upper }} GRAD-CAM</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+
+  <h2 class="section-title">Clinical Recommendations</h2>
+  <div class="guidance-card {{ guidance.severity }}">
+    <h3>{{ guidance.title }}</h3>
+    <p class="guidance-summary">{{ guidance.summary }}</p>
+    <ul class="guidance-list">
+      {% for rec in guidance.recommendations %}
+      <li>{{ rec }}</li>
+      {% endfor %}
+    </ul>
+    <p class="disclaimer">{{ disclaimer }}</p>
+  </div>
+
+  <div class="report-actions">
+    {% if scan_id %}
+    <a class="btn-primary" href="{{ url_for('download_report', scan_id=scan_id) }}">⬇ Download PDF Report</a>
+    {% endif %}
+    <a class="btn-secondary" href="{{ url_for('analyze') }}">Analyze Another Radiograph</a>
+    <a class="nav-link" href="{{ url_for('history') }}">View History</a>
+    <a class="nav-link" href="{{ url_for('hospitals') }}">Nearby Hospitals</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,8 @@
+OsteoVision/weights/
+*.pt
+*.pth
+*.onnx
+.venv/
+venv/
+__pycache__/
+*.pyc

@@ -1,0 +1,16 @@
+# Ignore model weights
+OsteoVision/weights/
+*.pt
+*.pth
+*.onnx
+
+# Ignore Python virtual environment
+venv/
+.venv/
+
+# Ignore Python cache
+__pycache__/
+*.pyc
+
+# Ignore database (optional)
+*.db

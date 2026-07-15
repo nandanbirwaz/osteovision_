@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}OsteoVision — Register{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <form class="login-card" method="post" autocomplete="off">
+    <h1 class="brand center"><span class="accent">Osteo</span>Vision<span class="dot">.</span></h1>
+    <p class="subtitle">PHYSICIAN REGISTRATION</p>
+
+    <label for="full_name">Name</label>
+    <input id="full_name" name="full_name" type="text" required autofocus
+           placeholder="Dr. A. Sharma">
+
+    <label for="email">Gmail</label>
+    <input id="email" name="email" type="email" required
+           placeholder="you@gmail.com">
+
+    <label for="phone">Phone Number</label>
+    <input id="phone" name="phone" type="tel" required
+           pattern="[0-9+ ]{10,15}" placeholder="10-digit mobile number">
+
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required minlength="6"
+           placeholder="min 6 characters">
+
+    <label for="confirm">Confirm Password</label>
+    <input id="confirm" name="confirm" type="password" required minlength="6">
+
+    <button type="submit" class="btn-primary">Create Account</button>
+    <p class="hint">Already registered?
+      <a class="nav-link" href="{{ url_for('login') }}">Sign in</a></p>
+  </form>
+</div>
+{% endblock %}

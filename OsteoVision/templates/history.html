@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}OsteoVision — History{% endblock %}
+{% block content %}
+<section class="report">
+  <div class="report-head">
+    <h1>Analysis History</h1>
+    <span class="badge">{{ scans|length }} scans</span>
+  </div>
+
+  {% if scans %}
+  <div class="table-wrap">
+    <table class="history-table">
+      <thead>
+        <tr><th>Date</th><th>Image</th><th>Patient</th><th>Primary Result</th>
+            <th>Confidence</th><th>Models</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for s in scans %}
+        <tr>
+          <td>{{ s.created_at.replace('T', ' ') }}</td>
+          <td><a href="{{ url_for('static', filename=s.image_path) }}" target="_blank">
+              <img class="thumb" src="{{ url_for('static', filename=s.image_path) }}" alt="x-ray"></a></td>
+          <td>{{ s.patient_name or '—' }}{% if s.patient_age %} ({{ s.patient_age }}){% endif %}</td>
+          <td><span class="pill {{ 'danger' if 'osteoporosis' in s.primary_label|lower else ('warn-bg' if 'osteopenia' in s.primary_label|lower else 'ok') }}">{{ s.primary_label }}</span></td>
+          <td>{{ '%.2f' % s.primary_conf }}%</td>
+          <td>{% for m in s.models %}<span class="badge">{{ m['model'] }}</span> {% endfor %}</td>
+          <td>{% if s.scan_id %}
+            <a class="nav-link" href="{{ url_for('view_report', scan_id=s.scan_id) }}">View Report</a><br>
+            <a class="nav-link" href="{{ url_for('download_report', scan_id=s.scan_id) }}">⬇ PDF</a>
+          {% else %}<span class="badge">legacy</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="section-sub">No analyses yet.
+    <a class="nav-link" href="{{ url_for('analyze') }}">Run your first one.</a></p>
+  {% endif %}
+</section>
+{% endblock %}

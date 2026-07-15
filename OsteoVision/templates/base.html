@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}OsteoVision{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% if session.get('user_id') %}
+  <nav class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}"><span class="accent">Osteo</span>Vision<span class="dot">.</span></a>
+    <div class="nav-right">
+      <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+      <a href="{{ url_for('analyze') }}" class="nav-link">New Analysis</a>
+      <a href="{{ url_for('history') }}" class="nav-link">History</a>
+      <a href="{{ url_for('hospitals') }}" class="nav-link">Hospitals</a>
+      <span class="badge">MD AUTH: {{ session.get('username') }}</span>
+      <a href="{{ url_for('logout') }}" class="btn-logout">Secure Logout</a>
+    </div>
+  </nav>
+  {% endif %}
+
+  <main class="page">
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="flash-wrap">
+          {% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

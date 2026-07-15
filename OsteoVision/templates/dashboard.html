@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}OsteoVision — Dashboard{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Welcome, {{ session.get('full_name') or session.get('username') }}</h1>
+  <p>Clinical overview of your AI-assisted bone density screenings.</p>
+</section>
+
+{% if not models_loaded %}
+<div class="flash warn">
+  No trained model weights found in <code>weights/</code>. Train the models first
+  — see the README for local or Google Colab training instructions.
+</div>
+{% endif %}
+
+<div class="stat-grid">
+  <div class="stat-card">
+    <p class="stat-label">Total Scans</p>
+    <p class="stat-value">{{ total }}</p>
+  </div>
+  <div class="stat-card ok">
+    <p class="stat-label">Normal</p>
+    <p class="stat-value">{{ counts['normal'] }}</p>
+  </div>
+  <div class="stat-card warn-bg">
+    <p class="stat-label">Osteopenia</p>
+    <p class="stat-value">{{ counts['osteopenia'] }}</p>
+  </div>
+  <div class="stat-card danger">
+    <p class="stat-label">Osteoporosis</p>
+    <p class="stat-value">{{ counts['osteoporosis'] }}</p>
+  </div>
+</div>
+
+<div class="quick-actions">
+  <a class="btn-primary" href="{{ url_for('analyze') }}">＋ New Analysis</a>
+  <a class="btn-secondary" href="{{ url_for('history') }}">Full History</a>
+  <a class="btn-secondary" href="{{ url_for('hospitals') }}">Nearby Hospitals</a>
+</div>
+
+<h2 class="section-title">Recent Analyses</h2>
+{% if recent %}
+<div class="table-wrap">
+  <table class="history-table">
+    <thead>
+      <tr><th>Date</th><th>Image</th><th>Patient</th><th>Primary Result</th><th>Confidence</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for s in recent %}
+      <tr>
+        <td>{{ s.created_at.replace('T', ' ') }}</td>
+        <td><img class="thumb" src="{{ url_for('static', filename=s.image_path) }}" alt="x-ray"></td>
+        <td>{{ s.patient_name or '—' }}</td>
+        <td><span class="pill {{ 'danger' if 'osteoporosis' in s.primary_label|lower else ('warn-bg' if 'osteopenia' in s.primary_label|lower else 'ok') }}">{{ s.primary_label }}</span></td>
+        <td>{{ '%.2f' % s.primary_conf }}%</td>
+        <td>{% if s.scan_id %}
+          <a class="nav-link" href="{{ url_for('view_report', scan_id=s.scan_id) }}">View</a>
+          &middot;
+          <a class="nav-link" href="{{ url_for('download_report', scan_id=s.scan_id) }}">PDF</a>
+        {% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="section-sub">No analyses yet.
+  <a class="nav-link" href="{{ url_for('analyze') }}">Run your first one.</a></p>
+{% endif %}
+{% endblock %}

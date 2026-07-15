@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}OsteoVision — Nearby Hospitals{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<section class="report">
+  <div class="report-head">
+    <h1>Nearby Hospitals</h1>
+    <span class="badge">orthopedic &amp; general care</span>
+  </div>
+  <p class="section-sub">Uses your device location and OpenStreetMap to locate
+    hospitals around you. Location data never leaves your browser except to
+    query the map service.</p>
+
+  <div class="hospital-controls">
+    <button id="locate-btn" class="btn-primary" type="button">📍 Use My Location</button>
+    <span class="or-sep">or</span>
+    <input id="place-input" type="text" placeholder="Enter a city / area (e.g. Belagavi)">
+    <button id="search-btn" class="btn-secondary" type="button">Search</button>
+    <select id="radius">
+      <option value="5000">5 km</option>
+      <option value="10000" selected>10 km</option>
+      <option value="25000">25 km</option>
+    </select>
+  </div>
+
+  <p id="hosp-status" class="section-sub"></p>
+  <div id="map" class="hospital-map hidden"></div>
+  <div id="hospital-list" class="hospital-list"></div>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(() => {
+  const status = document.getElementById("hosp-status");
+  const listEl = document.getElementById("hospital-list");
+  const mapEl = document.getElementById("map");
+  const radiusEl = document.getElementById("radius");
+  let map, markers = [];
+
+  const setStatus = (msg) => { status.textContent = msg; };
+
+  const haversine = (a, b, c, d) => {
+    const R = 6371, rad = Math.PI / 180;
+    const dLat = (c - a) * rad, dLon = (d - b) * rad;
+    const h = Math.sin(dLat / 2) ** 2 +
+      Math.cos(a * rad) * Math.cos(c * rad) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  };
+
+  const initMap = (lat, lon) => {
+    mapEl.classList.remove("hidden");
+    if (!map) {
+      map = L.map("map").setView([lat, lon], 12);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+      }).addTo(map);
+    } else {
+      map.setView([lat, lon], 12);
+    }
+    markers.forEach((m) => map.removeLayer(m));
+    markers = [];
+    const you = L.circleMarker([lat, lon], {
+      radius: 8, color: "#3b82f6", fillColor: "#3b82f6", fillOpacity: 0.9,
+    }).addTo(map).bindPopup("Your location");
+    markers.push(you);
+  };
+
+  const findHospitals = async (lat, lon) => {
+    const radius = radiusEl.value;
+    setStatus("Searching hospitals within " + radius / 1000 + " km…");
+    listEl.innerHTML = "";
+    initMap(lat, lon);
+    const query = `[out:json][timeout:25];
+      (node["amenity"="hospital"](around:${radius},${lat},${lon});
+       way["amenity"="hospital"](around:${radius},${lat},${lon});
+       relation["amenity"="hospital"](around:${radius},${lat},${lon}););
+      out center tags;`;
+    try {
+      const res = await fetch("https://overpass-api.de/api/interpreter", {
+        method: "POST",
+        body: "data=" + encodeURIComponent(query),
+      });
+      if (!res.ok) throw new Error("Overpass error " + res.status);
+      const data = await res.json();
+      const items = data.elements
+        .map((e) => {
+          const la = e.lat ?? e.center?.lat, lo = e.lon ?? e.center?.lon;
+          if (la == null) return null;
+          return {
+            name: e.tags?.name || "Unnamed hospital",
+            addr: [e.tags?.["addr:street"], e.tags?.["addr:city"]]
+              .filter(Boolean).join(", "),
+            phone: e.tags?.phone || e.tags?.["contact:phone"] || "",
+            lat: la, lon: lo,
+            dist: haversine(lat, lon, la, lo),
+          };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.dist - b.dist)
+        .slice(0, 25);
+
+      if (!items.length) {
+        setStatus("No hospitals found in this radius — try a larger one.");
+        return;
+      }
+      setStatus(items.length + " hospitals found (nearest first).");
+      items.forEach((h) => {
+        const m = L.marker([h.lat, h.lon]).addTo(map)
+          .bindPopup(`<b>${h.name}</b><br>${h.dist.toFixed(1)} km away`);
+        markers.push(m);
+        const card = document.createElement("div");
+        card.className = "hospital-card";
+        card.innerHTML = `
+          <div class="hospital-info">
+            <h3>${h.name}</h3>
+            <p>${h.addr || "Address unavailable"}${h.phone ? " · ☎ " + h.phone : ""}</p>
+          </div>
+          <div class="hospital-side">
+            <span class="badge">${h.dist.toFixed(1)} km</span>
+            <a class="nav-link" target="_blank" rel="noopener"
+               href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lon}">
+               Directions ↗</a>
+          </div>`;
+        card.addEventListener("click", () => {
+          map.setView([h.lat, h.lon], 15);
+          m.openPopup();
+        });
+        listEl.appendChild(card);
+      });
+    } catch (err) {
+      setStatus("Could not fetch hospitals (" + err.message +
+        "). Check your internet connection and try again.");
+    }
+  };
+
+  document.getElementById("locate-btn").addEventListener("click", () => {
+    if (!navigator.geolocation) {
+      setStatus("Geolocation is not supported by this browser — search by place name instead.");
+      return;
+    }
+    setStatus("Getting your location…");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => findHospitals(pos.coords.latitude, pos.coords.longitude),
+      () => setStatus("Location permission denied — search by place name instead."),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  });
+
+  const searchPlace = async () => {
+    const q = document.getElementById("place-input").value.trim();
+    if (!q) return;
+    setStatus("Looking up “" + q + "”…");
+    try {
+      const res = await fetch(
+        "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" +
+        encodeURIComponent(q));
+      const data = await res.json();
+      if (!data.length) { setStatus("Place not found — try another name."); return; }
+      findHospitals(parseFloat(data[0].lat), parseFloat(data[0].lon));
+    } catch (err) {
+      setStatus("Lookup failed (" + err.message + ").");
+    }
+  };
+  document.getElementById("search-btn").addEventListener("click", searchPlace);
+  document.getElementById("place-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") searchPlace();
+  });
+})();
+</script>
+{% endblock %}

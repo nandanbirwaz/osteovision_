@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}OsteoVision — Analysis{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Spinal Radiograph AI Analysis</h1>
+  <p>Upload a bone X-ray to run the PyCAFNet + MSViTAFF deep learning
+     diagnostic pipeline with Grad-CAM explainability.</p>
+</section>
+
+{% if not models_loaded %}
+<div class="flash warn">
+  No trained model weights found in <code>weights/</code>. Train the models first
+  — see the README for local or Google Colab training instructions.
+</div>
+{% endif %}
+
+<form class="upload-card" method="post" action="{{ url_for('predict') }}"
+      enctype="multipart/form-data" id="upload-form">
+  <div class="dropzone" id="dropzone">
+    <div class="dz-icon">&#8679;</div>
+    <p class="dz-title">Select Radiograph</p>
+    <p class="dz-sub">Supports high-res JPG &amp; PNG files</p>
+    <input type="file" name="xray" id="xray" accept=".jpg,.jpeg,.png,.bmp">
+    <img id="preview" class="preview hidden" alt="preview">
+    <p id="file-label" class="dz-file"></p>
+  </div>
+  <div class="patient-fields">
+    <div>
+      <label for="patient_name">Patient Name <span class="optional">(optional)</span></label>
+      <input id="patient_name" name="patient_name" type="text" placeholder="e.g. R. Kumar">
+    </div>
+    <div>
+      <label for="patient_age">Age <span class="optional">(optional)</span></label>
+      <input id="patient_age" name="patient_age" type="number" min="1" max="120" placeholder="58">
+    </div>
+  </div>
+  <button type="submit" class="btn-primary wide" id="run-btn"
+          {% if not models_loaded %}disabled{% endif %}>
+    Execute Deep Learning Pipeline
+  </button>
+  <div id="loading" class="loading hidden">
+    <div class="spinner"></div>
+    <p>Running PyCAFNet &amp; MSViTAFF inference + Grad-CAM…</p>
+  </div>
+</form>
+
+{% if models_loaded %}
+<p class="models-note">Active models:
+  {% for m in models_loaded %}<span class="badge">{{ m }}</span>{% endfor %}
+</p>
+{% endif %}
+{% endblock %}
